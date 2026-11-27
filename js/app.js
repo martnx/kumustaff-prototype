@@ -1,19 +1,18 @@
 const VIEW_TITLES = {
-  "home": "Home Overview",
+  "home": "Home",
   "schedules": "My Schedules",
-  "status": "Weekly Well-Being Status",
-  "rewards": "Rewards & Perks",
+  "status": "My Status",
+  "rewards": "My Rewards",
   "mgr-scheduler": "Smart Shift Planner",
   "mgr-alerts": "Confidential HR Burnout Alerts",
   "mgr-trades": "Shift Trade Approvals"
 };
 
-let selectedCalDay = 26;
+let selectedCalDay = 1;
+let selectedFatigueScore = null;
 
 function setRole(role, targetView = null) {
-  if (typeof store !== "undefined") {
-    store.role = role;
-  }
+  store.role = role;
 
   document.querySelectorAll(".role-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.role === role);
@@ -37,10 +36,8 @@ function navigateTo(viewId) {
   const targetSection = document.getElementById(`view-${viewId}`);
   if (!targetSection) return;
 
-  if (typeof store !== "undefined") {
-    store.activeView = viewId;
-    saveStore();
-  }
+  store.activeView = viewId;
+  saveStore();
 
   document.querySelectorAll(".view-section").forEach(sec => sec.classList.remove("active"));
   targetSection.classList.add("active");
@@ -52,9 +49,14 @@ function navigateTo(viewId) {
   const titleEl = document.getElementById("page-title");
   if (titleEl) titleEl.textContent = VIEW_TITLES[viewId] || "KumuStaff";
 
-  if (viewId === "schedules" || viewId === "mgr-scheduler") {
-    renderSchedules();
-  }
+  // Always render target view cleanly
+  if (viewId === "home") renderHome();
+  if (viewId === "schedules") renderSchedules();
+  if (viewId === "status") renderStatus();
+  if (viewId === "rewards") renderRewards();
+  if (viewId === "mgr-scheduler") renderManagerScheduler();
+  if (viewId === "mgr-alerts") renderManagerAlerts();
+  if (viewId === "mgr-trades") renderManagerTrades();
 }
 
 function formatTime12(time24) {
@@ -70,66 +72,116 @@ function getDayLabel(dateStr) {
   return d.toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
 }
 
-function addShift() {
-  const date = document.getElementById("sched-date").value;
-  const start = document.getElementById("sched-start").value;
-  const end = document.getElementById("sched-end").value;
-  const station = document.getElementById("sched-station").value;
-  const feedback = document.getElementById("sched-feedback");
+// ============================================================
+// 1. HOME SCREEN
+// ============================================================
+function renderHome() {
+  const container = document.getElementById("view-home");
+  if (!container) return;
 
-  if (!date || !start || !end) return;
+  const shifts = store.shifts || [];
+  const nextShift = shifts.find(s => !s.offDuty);
+  const confirmedCount = shifts.filter(s => !s.offDuty).length;
+  const topBadge = (store.badges || [])[0];
+  const points = store.user?.points || 0;
+  const checkInCount = (store.fatigueHistory || []).length;
 
-  const newStartMs = new Date(`${date}T${start}:00`).getTime();
-  let restConflict = false;
-  let restHours = 24;
+  container.innerHTML = `
+    <!-- Welcome Banner -->
+    <div class="home-hero">
+      <div>
+        <h2>Hello, ${store.user?.name || "Martin"}!</h2>
+        <p>${store.user?.dateLabel || "December 3, 2026"} • ${store.user?.branch || "Cubao Branch #04"}</p>
+      </div>
+      <span class="hero-status-pill">● Active Crew Member</span>
+    </div>
 
-  store.shifts.forEach(s => {
-    if (s.offDuty || !s.end) return;
-    const prevEndMs = new Date(`${s.date}T${s.end}:00`).getTime();
-    const diffHours = (newStartMs - prevEndMs) / (1000 * 60 * 60);
-    if (diffHours >= 0 && diffHours < 12) {
-      restConflict = true;
-      restHours = Math.round(diffHours * 10) / 10;
-    }
-  });
+    <div class="home-grid">
+      <!-- Card 1: Your Next Shift -->
+      <div class="card">
+        <div class="card-row-between">
+          <h3>Your Next Shift</h3>
+          ${nextShift ? '<span class="pill-green">✓ Required Rest Met</span>' : '<span class="pill-gray">No Shifts</span>'}
+        </div>
 
-  if (feedback) {
-    feedback.classList.remove("hidden", "error", "success");
+        ${nextShift ? `
+          <div class="shift-highlight-box">
+            <div class="shift-highlight-time">
+              ${nextShift.dayLabel} • ${formatTime12(nextShift.start)} – ${formatTime12(nextShift.end)}
+            </div>
+            <div class="subtext">
+              ${nextShift.type || "Scheduled Shift"} • Station: <strong>${nextShift.station}</strong>
+            </div>
+          </div>
 
-    if (restConflict) {
-      feedback.classList.add("error");
-      feedback.textContent = `⛔ Blocked: Only ${restHours} hrs rest after previous shift. Minimum 12 hours required.`;
-      return;
-    }
-  } else if (restConflict) {
-    return;
-  }
+          <div class="home-action-row">
+            <button id="btn-open-trade" class="btn-primary">Request Swap</button>
+            <button class="btn-subtle nav-link" data-view="schedules">Full Schedule</button>
+          </div>
+        ` : `
+          <p class="subtext" style="margin: 12px 0;">No upcoming shifts assigned yet. Switch to <strong>Manager / HR</strong> to publish a shift or click <strong>Load Demo</strong>.</p>
+        `}
+      </div>
 
-  store.shifts.push({
-    id: Date.now(),
-    date,
-    dayLabel: getDayLabel(date),
-    start,
-    end,
-    station,
-    restMet: true
-  });
+      <!-- Card 2: Quick Daily Exhaustion Check-In -->
+      <div class="card">
+        <div class="card-row-between">
+          <h3>How are you feeling today?</h3>
+          <span style="font-size:11px; font-weight:700; color:var(--primary);">🔒 Private (HR Only)</span>
+        </div>
+        <p class="subtext">Daily exhaustion — Tap 1-to-5 scale after your shift</p>
 
-  store.shifts.sort((a, b) => a.date.localeCompare(b.date));
-  saveStore();
-  renderSchedules();
+        ${renderFatigueButtons()}
 
-  if (feedback) {
-    feedback.classList.add("success");
-    feedback.textContent = `✅ Shift published for ${getDayLabel(date)} (${formatTime12(start)} – ${formatTime12(end)}).`;
-  }
+        <button id="btn-submit-fatigue" class="btn-primary" style="width:100%; margin-top:6px;">
+          Submit Daily Check-In
+        </button>
+      </div>
+
+      <!-- Card 3: Achievements & Weekly Snapshot (Spans Full Width on Desktop) -->
+      <div class="card home-span-full">
+        <div class="card-row-between">
+          <h3>Your Achievements & Weekly Snapshot</h3>
+          <button class="btn-subtle nav-link" data-view="rewards">View My Rewards →</button>
+        </div>
+
+        ${topBadge ? `
+          <div class="achievement-preview-box">
+            <img src="${topBadge.icon}" alt="${topBadge.title}" />
+            <div>
+              <strong>${topBadge.title}</strong>
+              <p class="subtext">${topBadge.desc}</p>
+            </div>
+          </div>
+        ` : `
+          <p class="subtext" style="margin: 10px 0;">No badges unlocked yet. Complete your scheduled shifts on time to earn recognition!</p>
+        `}
+
+        <div class="kpi-mini-row">
+          <div class="kpi-mini-box">
+            <strong>${points} pts</strong>
+            <span>Reward Points</span>
+          </div>
+          <div class="kpi-mini-box">
+            <strong>${confirmedCount}</strong>
+            <span>Shifts This Week</span>
+          </div>
+          <div class="kpi-mini-box">
+            <strong>${checkInCount}</strong>
+            <span>Wellness Logs</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
+// ============================================================
+// 2 & 3. SCHEDULES (WEEKLY + DECEMBER MONTHLY CALENDAR)
+// ============================================================
 function renderSchedules() {
   const weeklyPanel = document.getElementById("weekly-panel");
-  const mgrList = document.getElementById("mgr-shifts-list");
-
-  const items = [...store.shifts].sort((a, b) => a.date.localeCompare(b.date));
+  const items = [...(store.shifts || [])].sort((a, b) => a.date.localeCompare(b.date));
 
   if (weeklyPanel) {
     if (items.length === 0) {
@@ -171,21 +223,6 @@ function renderSchedules() {
     }
   }
 
-  if (mgrList) {
-    const activeShifts = items.filter(s => !s.offDuty);
-    mgrList.innerHTML = activeShifts.length
-      ? activeShifts.map(s => `
-          <div class="shift-item">
-            <div>
-              <strong>${s.dayLabel}</strong> • ${formatTime12(s.start)} – ${formatTime12(s.end)}
-              <div style="font-size: 12px; color: #64748b;">Station: ${s.station}</div>
-            </div>
-            <span class="badge-green">✓ Rest Met</span>
-          </div>
-        `).join("")
-      : `<p class="subtext">No shifts published yet.</p>`;
-  }
-
   renderMonthlyCalendar();
   renderCalDetail(selectedCalDay);
 }
@@ -195,7 +232,8 @@ function renderMonthlyCalendar() {
   if (!grid) return;
   grid.innerHTML = "";
 
-  for (let i = 0; i < 4; i++) {
+  // December 2026 starts on Tuesday (2 leading empty cells: Sun, Mon)
+  for (let i = 0; i < 2; i++) {
     grid.appendChild(document.createElement("div"));
   }
 
@@ -221,16 +259,16 @@ function renderCalDetail(day) {
   const box = document.getElementById("cal-detail-card");
   if (!box) return;
 
-  const dateStr = `2026-10-${String(day).padStart(2, "0")}`;
+  const dateStr = `2026-12-${String(day).padStart(2, "0")}`;
   const dow = new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", { weekday: "short" });
-  const found = store.shifts.find(s => s.date === dateStr && !s.offDuty);
+  const found = (store.shifts || []).find(s => s.date === dateStr && !s.offDuty);
 
   box.innerHTML = `
     <div class="timeline-row">
       <div class="timeline-date">
         <span class="subtext">${dow}</span>
         <strong>${day}</strong>
-        <span class="subtext">Oct</span>
+        <span class="subtext">Dec</span>
       </div>
       <div class="timeline-cards">
         ${found ? `
@@ -251,7 +289,324 @@ function renderCalDetail(day) {
   `;
 }
 
-// Single delegated click listener (All returns safely inside this function!)
+// ============================================================
+// 4. STATUS SCREEN (1-5 FATIGUE CHECK-IN)
+// ============================================================
+function renderFatigueButtons() {
+  const scale = [
+    { score: 1, emoji: "😄", label: "1-Energetic" },
+    { score: 2, emoji: "🙂", label: "2-Good" },
+    { score: 3, emoji: "😐", label: "3-Tired" },
+    { score: 4, emoji: "😫", label: "4-Very Tired" },
+    { score: 5, emoji: "🥵", label: "5-Exhausted" }
+  ];
+
+  return `
+    <div class="fatigue-grid">
+      ${scale.map(item => `
+        <button type="button" class="fatigue-btn ${selectedFatigueScore === item.score ? "selected" : ""}" data-score="${item.score}">
+          <span class="emoji">${item.emoji}</span>
+          <span>${item.label}</span>
+        </button>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderStatus() {
+  const container = document.getElementById("view-status");
+  if (!container) return;
+
+  const history = store.fatigueHistory || [];
+
+  container.innerHTML = `
+    <div class="card-stack">
+      <div class="card">
+        <div class="card-row-between">
+          <div>
+            <h3>Daily Fatigue Check-in</h3>
+            <p class="subtext">${store.user?.dateLabel || "December 3, 2026"} • How are you feeling during your shifts?</p>
+          </div>
+          <span class="pill-green">This Week</span>
+        </div>
+
+        ${renderFatigueButtons()}
+
+        <input type="text" id="fatigue-note-input" class="form-input" style="width:100%; margin:8px 0;" placeholder="Optional private note for HR (e.g., busy rush hour)..." />
+        <button id="btn-submit-fatigue" class="btn-primary" style="width:100%;">Submit Daily Rating</button>
+      </div>
+
+      <div class="card">
+        <h3>My Recent History</h3>
+        ${history.length ? history.map(h => `
+          <div class="history-row">
+            <div>
+              <strong>${h.date}</strong>
+              ${h.note ? `<div class="subtext">"${h.note}"</div>` : ""}
+            </div>
+            <span class="${h.score >= 4 ? "pill-gray" : "pill-green"}" style="${h.score >= 4 ? "background:#fee2e2; color:#991b1b;" : ""}">
+              Checked in as ${h.label}
+            </span>
+          </div>
+        `).join("") : `<p class="subtext" style="margin-top:8px;">No check-ins recorded yet.</p>`}
+
+        <div class="privacy-banner">
+          🔒 <strong>Confidentiality Policy (RA 10173):</strong> Select 1 to 5 to record your exhaustion. If you repeatedly rate <strong>4 or 5</strong>, authorized HR personnel will be notified privately to review your workload.
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function submitFatigueRating() {
+  if (!selectedFatigueScore) {
+    alert("Please tap a rating from 1 to 5 first.");
+    return;
+  }
+
+  const labels = {
+    1: "1 - Energetic",
+    2: "2 - Good",
+    3: "3 - Tired",
+    4: "4 - Very Tired",
+    5: "5 - Exhausted"
+  };
+
+  const noteEl = document.getElementById("fatigue-note-input");
+  const note = noteEl ? noteEl.value.trim() : "";
+  const prevScore = (store.fatigueHistory || []).length > 0 ? store.fatigueHistory[0].score : 0;
+
+  store.fatigueHistory.unshift({
+    date: "Today (Dec 3)",
+    score: selectedFatigueScore,
+    label: labels[selectedFatigueScore],
+    note
+  });
+
+  if (selectedFatigueScore >= 4 && prevScore >= 4) {
+    store.hrAlerts.unshift({
+      id: Date.now(),
+      employee: `${store.user?.name || "Martin"} (${store.user?.branch || "Cubao #04"})`,
+      detail: `Consecutive high fatigue ratings logged (${prevScore}/5 previously, ${selectedFatigueScore}/5 today).`,
+      note: note || "No note provided.",
+      time: "Just now"
+    });
+    alert("Rating saved! Consecutive high exhaustion detected — a private alert was sent to HR.");
+  } else {
+    alert("Daily fatigue check-in saved!");
+  }
+
+  selectedFatigueScore = null;
+  saveStore();
+  renderHome();
+  renderStatus();
+}
+
+// ============================================================
+// 5. REWARDS SCREEN
+// ============================================================
+function renderRewards() {
+  const container = document.getElementById("view-rewards");
+  if (!container) return;
+
+  const points = store.user?.points || 0;
+  const badges = store.badges || [];
+  const perks = store.perks || [];
+
+  container.innerHTML = `
+    <div class="points-banner">
+      <p style="font-size:12px; opacity:0.9;">Available Reward Points</p>
+      <h2>${points} pts</h2>
+      <span style="background:rgba(255,255,255,0.2); padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;">
+        ${points > 0 ? "★ Perfect Attendance – Certified!" : "Start earning points through shift attendance"}
+      </span>
+    </div>
+
+    <div class="card-stack">
+      <div class="card">
+        <h3>Achievements / Badges</h3>
+        ${badges.length ? `
+          <div class="badges-grid">
+            ${badges.map(b => `
+              <div class="badge-card">
+                <img src="${b.icon}" alt="${b.title}" />
+                <div style="font-size:13px; font-weight:700;">${b.title}</div>
+                <p class="subtext" style="margin-top:4px;">${b.desc}</p>
+              </div>
+            `).join("")}
+          </div>
+        ` : `<p class="subtext" style="margin-top:8px;">No badges unlocked yet.</p>`}
+      </div>
+
+      <div class="card">
+        <h3>Benefits / Incentives</h3>
+        ${perks.map(p => `
+          <div class="perk-item">
+            <div>
+              <strong style="font-size:13px;">${p.title}</strong>
+              <div class="subtext">${p.cost > 0 ? `${p.cost} points required` : "Free official record"}</div>
+            </div>
+            <button class="${p.cost > 0 ? "btn-primary" : "btn-subtle"} btn-redeem" data-id="${p.id}" data-cost="${p.cost}" data-title="${p.title}">
+              ${p.action}
+            </button>
+          </div>
+        `).join("")}
+        <p class="subtext" style="margin-top:10px;">
+          ⚖️ Rewards are automatically based on attendance and performance guidelines. Fatigue check-ins never deduct points.
+        </p>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================
+// 6. MANAGER / HR VIEWS
+// ============================================================
+function renderManagerScheduler() {
+  const container = document.getElementById("view-mgr-scheduler");
+  if (!container) return;
+
+  const activeShifts = (store.shifts || []).filter(s => !s.offDuty);
+
+  container.innerHTML = `
+    <div class="card">
+      <h3>Assign New Shift (${store.user?.name || "Martin"})</h3>
+      <p class="subtext">Automatically checks for overlapping shifts and enforces a 12-hour minimum rest period.</p>
+      <div class="form-grid">
+        <label>Date:
+          <input type="date" id="sched-date" value="2026-12-04" class="form-input" />
+        </label>
+        <label>Station / Role:
+          <select id="sched-station" class="form-input">
+            <option value="Cashier">Cashier</option>
+            <option value="Kitchen Crew">Kitchen Crew</option>
+            <option value="Server">Server</option>
+          </select>
+        </label>
+        <label>Start Time:
+          <input type="time" id="sched-start" value="06:00" class="form-input" />
+        </label>
+        <label>End Time:
+          <input type="time" id="sched-end" value="14:00" class="form-input" />
+        </label>
+      </div>
+      <button id="btn-add-shift" class="btn-primary">Publish Shift</button>
+      <div id="sched-feedback" class="feedback-banner hidden"></div>
+    </div>
+
+    <div class="card" style="margin-top: 16px;">
+      <h3>Published December Store Schedule</h3>
+      ${activeShifts.length ? activeShifts.map(s => `
+        <div class="shift-item">
+          <div>
+            <strong>${s.dayLabel}</strong> • ${formatTime12(s.start)} – ${formatTime12(s.end)}
+            <div style="font-size: 12px; color: #64748b;">Station: ${s.station}</div>
+          </div>
+          <span class="badge-green">✓ Rest Met</span>
+        </div>
+      `).join("") : `<p class="subtext">No shifts published yet.</p>`}
+    </div>
+  `;
+}
+
+function addShift() {
+  const date = document.getElementById("sched-date").value;
+  const start = document.getElementById("sched-start").value;
+  const end = document.getElementById("sched-end").value;
+  const station = document.getElementById("sched-station").value;
+  const feedback = document.getElementById("sched-feedback");
+
+  if (!date || !start || !end) return;
+
+  const newStartMs = new Date(`${date}T${start}:00`).getTime();
+  let restConflict = false;
+  let restHours = 24;
+
+  (store.shifts || []).forEach(s => {
+    if (s.offDuty || !s.end) return;
+    const prevEndMs = new Date(`${s.date}T${s.end}:00`).getTime();
+    const diffHours = (newStartMs - prevEndMs) / (1000 * 60 * 60);
+    if (diffHours >= 0 && diffHours < 12) {
+      restConflict = true;
+      restHours = Math.round(diffHours * 10) / 10;
+    }
+  });
+
+  feedback.classList.remove("hidden", "error", "success");
+
+  if (restConflict) {
+    feedback.classList.add("error");
+    feedback.textContent = `⛔ Blocked: Only ${restHours} hrs rest after previous shift. Minimum 12 hours required.`;
+    return;
+  }
+
+  store.shifts.push({
+    id: Date.now(),
+    date,
+    dayLabel: getDayLabel(date),
+    start,
+    end,
+    station,
+    restMet: true
+  });
+
+  store.shifts.sort((a, b) => a.date.localeCompare(b.date));
+  saveStore();
+  renderManagerScheduler();
+  renderSchedules();
+
+  const updatedFeedback = document.getElementById("sched-feedback");
+  if (updatedFeedback) {
+    updatedFeedback.classList.remove("hidden");
+    updatedFeedback.classList.add("success");
+    updatedFeedback.textContent = `✅ Shift published for ${getDayLabel(date)} (${formatTime12(start)} – ${formatTime12(end)}).`;
+  }
+}
+
+function renderManagerAlerts() {
+  const container = document.getElementById("view-mgr-alerts");
+  if (!container) return;
+
+  const alerts = store.hrAlerts || [];
+  container.innerHTML = `
+    <div class="card">
+      <h3>Confidential HR Burnout Alerts</h3>
+      <p class="subtext" style="margin-bottom:12px;">Restricted to authorized HR personnel. Triggered automatically when a crew member logs consecutive 4 or 5 exhaustion ratings.</p>
+      ${alerts.length ? alerts.map(a => `
+        <div class="privacy-banner" style="border-left-color:#ea580c; background:#fff7ed; margin-bottom:10px;">
+          <strong>⚠️ ${a.employee}</strong> • <span class="subtext">${a.time}</span>
+          <div style="margin:4px 0;">${a.detail}</div>
+          <div class="subtext">Crew Note: "${a.note}"</div>
+        </div>
+      `).join("") : `<div class="placeholder-card">No burnout alerts triggered yet. Submit consecutive 4 or 5 ratings in Crew View > Status to test.</div>`}
+    </div>
+  `;
+}
+
+function renderManagerTrades() {
+  const container = document.getElementById("view-mgr-trades");
+  if (!container) return;
+
+  const trades = store.tradeRequests || [];
+  container.innerHTML = `
+    <div class="card">
+      <h3>Shift Trade Approval Queue</h3>
+      ${trades.length ? trades.map(t => `
+        <div class="shift-item">
+          <div>
+            <strong>${t.shift}</strong> → Swap with <strong>${t.coworker}</strong>
+            <div class="subtext">Reason: ${t.reason}</div>
+          </div>
+          <span class="badge-green">${t.status}</span>
+        </div>
+      `).join("") : `<div class="placeholder-card">No shift trade requests yet. Click "Request Trade" in Crew View > Schedules.</div>`}
+    </div>
+  `;
+}
+
+// ============================================================
+// DELEGATED CLICK LISTENER & BOOT
+// ============================================================
 document.addEventListener("click", (e) => {
   const roleBtn = e.target.closest(".role-btn");
   if (roleBtn) {
@@ -280,7 +635,39 @@ document.addEventListener("click", (e) => {
     return;
   }
 
-  // Toggle Weekly vs Monthly Calendar
+  const fatigueBtn = e.target.closest(".fatigue-btn");
+  if (fatigueBtn) {
+    selectedFatigueScore = Number(fatigueBtn.dataset.score);
+    renderHome();
+    renderStatus();
+    return;
+  }
+
+  if (e.target.closest("#btn-submit-fatigue")) {
+    submitFatigueRating();
+    return;
+  }
+
+  const redeemBtn = e.target.closest(".btn-redeem");
+  if (redeemBtn) {
+    const cost = Number(redeemBtn.dataset.cost);
+    const title = redeemBtn.dataset.title;
+    if (cost === 0) {
+      alert(`Downloading: ${title}`);
+      return;
+    }
+    if ((store.user?.points || 0) < cost) {
+      alert("Not enough reward points yet!");
+      return;
+    }
+    store.user.points -= cost;
+    saveStore();
+    renderRewards();
+    renderHome();
+    alert(`Redeemed ${title}! (-${cost} pts)`);
+    return;
+  }
+
   const switchTab = e.target.closest(".switch-tab");
   if (switchTab) {
     document.querySelectorAll(".switch-tab").forEach(t => t.classList.remove("active"));
@@ -289,11 +676,10 @@ document.addEventListener("click", (e) => {
     document.getElementById("weekly-panel").classList.toggle("hidden", isMonthly);
     document.getElementById("monthly-panel").classList.toggle("hidden", !isMonthly);
     document.getElementById("sched-heading").textContent = isMonthly ? "Monthly Schedule" : "Weekly Schedule";
-    document.getElementById("sched-sub").textContent = isMonthly ? "October 2026" : "Oct 26 – Nov 1, 2026";
+    document.getElementById("sched-sub").textContent = isMonthly ? "December 2026" : "Dec 1 – Dec 7, 2026";
     return;
   }
 
-  // Click a Day in Monthly Calendar
   const calCell = e.target.closest(".cal-cell");
   if (calCell && calCell.dataset.day) {
     selectedCalDay = Number(calCell.dataset.day);
@@ -302,10 +688,9 @@ document.addEventListener("click", (e) => {
     return;
   }
 
-  // Request Trade Modal
   if (e.target.closest("#btn-open-trade")) {
     const sel = document.getElementById("trade-shift-select");
-    const activeShifts = store.shifts.filter(s => !s.offDuty);
+    const activeShifts = (store.shifts || []).filter(s => !s.offDuty);
     sel.innerHTML = activeShifts.length
       ? activeShifts.map(s => `<option value="${s.dayLabel} (${formatTime12(s.start)} - ${formatTime12(s.end)})">${s.dayLabel} — ${s.station}</option>`).join("")
       : `<option value="">No shifts available to trade</option>`;
@@ -331,10 +716,13 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// Boot safely
 window.addEventListener("DOMContentLoaded", () => {
-  const initialRole = typeof store !== "undefined" ? store.role : "crew";
-  const initialView = typeof store !== "undefined" ? store.activeView : "home";
-  setRole(initialRole, initialView);
-  renderSchedules();
+  // Click "Load Demo" if old localStorage key lacks new December structure
+  if (!store || !store.user) {
+    store = getInitialTemplate(false);
+    saveStore();
+  }
+  setRole(store.role || "crew", store.activeView || "home");
 });
+
+
