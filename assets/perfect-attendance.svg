@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none">
+  <defs>
+    <linearGradient id="ribbonBlue" x1="30" y1="10" x2="90" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <linearGradient id="medalInner" x1="35" y1="25" x2="85" y2="75" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="100%" stop-color="#2563EB" />
+    </linearGradient>
+  </defs>
+
+  
+  <path d="M44 76L34 110L48 102L56 112L60 80" fill="#1E40AF" />
+  <path d="M76 76L86 110L72 102L64 112L60 80" fill="#2563EB" />
+
+  
+  <circle cx="60" cy="48" r="34" fill="url(#ribbonBlue)" />
+  <circle cx="60" cy="48" r="27" fill="url(#medalInner)" stroke="#DBEAFE" stroke-width="2.5" />
+
+  
+  <path d="M49 36H71V44C71 50.0751 66.0751 55 60 55C53.9249 55 49 50.0751 49 44V36Z" fill="#FFFFFF" />
+  <path d="M49 39H44C44 44 46.5 47 49 47" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" />
+  <path d="M71 39H76C76 44 73.5 47 71 47" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" />
+  <rect x="57.5" y="54" width="5" height="7" fill="#FFFFFF" />
+  <rect x="52" y="60" width="16" height="3.5" rx="1.5" fill="#FFFFFF" />
+</svg>
