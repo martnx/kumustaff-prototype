@@ -518,27 +518,52 @@ function addShift() {
 
   if (!date || !start || !end) return;
 
-  const newStartMs = new Date(`${date}T${start}:00`).getTime();
-  let restConflict = false;
-  let restHours = 24;
-
-  (store.shifts || []).forEach(s => {
-    if (s.offDuty || !s.end) return;
-    const prevEndMs = new Date(`${s.date}T${s.end}:00`).getTime();
-    const diffHours = (newStartMs - prevEndMs) / (1000 * 60 * 60);
-    if (diffHours >= 0 && diffHours < 12) {
-      restConflict = true;
-      restHours = Math.round(diffHours * 10) / 10;
-    }
-  });
-
-  feedback.classList.remove("hidden", "error", "success");
-
-  if (restConflict) {
-    feedback.classList.add("error");
-    feedback.textContent = `⛔ Blocked: Only ${restHours} hrs rest after previous shift. Minimum 12 hours required.`;
+  if (end <= start) {
+    showShiftFeedback("⛔ End time must be later than start time.", "error");
     return;
   }
+
+  const newStartMs = new Date(`${date}T${start}:00`).getTime();
+  const newEndMs = new Date(`${date}T${end}:00`).getTime();
+  const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+
+  let blockReason = null;
+
+  for (const s of (store.shifts || [])) {
+    if (s.offDuty || !s.start || !s.end) continue;
+
+    // 1. Block duplicate / same-day shift assignment
+    if (s.date === date) {
+      blockReason = `⛔ Blocked: Martin already has a shift on ${getDayLabel(date)} (${formatTime12(s.start)} – ${formatTime12(s.end)}).`;
+      break;
+    }
+
+    const existingStartMs = new Date(`${s.date}T${s.start}:00`).getTime();
+    const existingEndMs = new Date(`${s.date}T${s.end}:00`).getTime();
+
+    // 2. Check rest gap after an earlier shift
+    if (newStartMs >= existingEndMs && (newStartMs - existingEndMs) < TWELVE_HOURS_MS) {
+      const hrs = Math.round(((newStartMs - existingEndMs) / (1000 * 60 * 60)) * 10) / 10;
+      blockReason = `⛔ Blocked: Only ${hrs} hrs rest after ${s.dayLabel} shift. Minimum 12 hours required.`;
+      break;
+    }
+
+    // 3. Check rest gap before a later shift
+    if (existingStartMs >= newEndMs && (existingStartMs - newEndMs) < TWELVE_HOURS_MS) {
+      const hrs = Math.round(((existingStartMs - newEndMs) / (1000 * 60 * 60)) * 10) / 10;
+      blockReason = `⛔ Blocked: Only ${hrs} hrs rest before ${s.dayLabel} shift. Minimum 12 hours required.`;
+      break;
+    }
+  }
+
+  if (blockReason) {
+    showShiftFeedback(blockReason, "error");
+    return;
+  }
+
+  // Determine shift label automatically
+  const startHour = Number(start.split(":")[0]);
+  const shiftType = startHour < 11 ? "Day Shift" : startHour < 14 ? "Mid Shift" : "Closing Shift";
 
   store.shifts.push({
     id: Date.now(),
@@ -546,6 +571,7 @@ function addShift() {
     dayLabel: getDayLabel(date),
     start,
     end,
+    type: shiftType,
     station,
     restMet: true
   });
@@ -554,13 +580,17 @@ function addShift() {
   saveStore();
   renderManagerScheduler();
   renderSchedules();
+  renderHome();
 
-  const updatedFeedback = document.getElementById("sched-feedback");
-  if (updatedFeedback) {
-    updatedFeedback.classList.remove("hidden");
-    updatedFeedback.classList.add("success");
-    updatedFeedback.textContent = `✅ Shift published for ${getDayLabel(date)} (${formatTime12(start)} – ${formatTime12(end)}).`;
-  }
+  showShiftFeedback(`✅ Shift published for ${getDayLabel(date)} (${formatTime12(start)} – ${formatTime12(end)}).`, "success");
+}
+
+function showShiftFeedback(message, type) {
+  const feedback = document.getElementById("sched-feedback");
+  if (!feedback) return;
+  feedback.classList.remove("hidden", "error", "success");
+  feedback.classList.add(type);
+  feedback.textContent = message;
 }
 
 function renderManagerAlerts() {
@@ -717,12 +747,21 @@ document.addEventListener("click", (e) => {
 });
 
 window.addEventListener("DOMContentLoaded", () => {
-  // Click "Load Demo" if old localStorage key lacks new December structure
   if (!store || !store.user) {
     store = getInitialTemplate(false);
     saveStore();
   }
+
+  // Pre-render all screens immediately on load
+  renderHome();
+  renderSchedules();
+  renderStatus();
+  renderRewards();
+  renderManagerScheduler();
+  renderManagerAlerts();
+  renderManagerTrades();
+
+  // Always start cleanly on the saved role/view (defaults to Crew -> Home)
   setRole(store.role || "crew", store.activeView || "home");
 });
-
 

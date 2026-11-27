@@ -20,8 +20,8 @@ const EMPTY_TEMPLATE = {
 
 const DEMO_TEMPLATE = {
   user: {
-    name: "Martin",
-    branch: "Cubao Branch #04",
+    name: "Hev Abi",
+    branch: "Tomas Morato Branch #04",
     dateLabel: "December 3, 2026",
     points: 350
   },

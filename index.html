@@ -9,28 +9,27 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Responsive Navigation (Sidebar on Desktop, Top/Bottom Bar on Mobile) -->
+    <!-- Responsive Navigation -->
     <aside class="nav-sidebar">
       <div class="brand-header">
-        <img src="assets/logo.svg" alt="KumuStaff Logo" class="brand-logo" onerror="this.style.display='none'" />
+        <img src="assets/logo.svg" alt="KumuStaff Logo" class="brand-logo" />
         <span class="brand-name">KumuStaff</span>
       </div>
 
-      <!-- Role Switcher (Crew vs Manager/HR) -->
       <div class="role-toggle">
         <button class="role-btn active" data-role="crew">Crew View</button>
         <button class="role-btn" data-role="manager">Manager / HR</button>
       </div>
 
-      <!-- Crew Navigation Links -->
+      <!-- Crew 4-Tab Nav -->
       <nav id="crew-nav" class="nav-links">
         <button class="nav-link active" data-view="home">🏠 <span>Home</span></button>
         <button class="nav-link" data-view="schedules">📅 <span>Schedules</span></button>
-        <button class="nav-link" data-view="status">📊 <span>Status</span></button>
+        <button class="nav-link" data-view="status">🕒 <span>Status</span></button>
         <button class="nav-link" data-view="rewards">🎁 <span>Rewards</span></button>
       </nav>
 
-      <!-- Manager Navigation Links (Hidden by default) -->
+      <!-- Manager / HR Nav -->
       <nav id="manager-nav" class="nav-links hidden">
         <button class="nav-link active" data-view="mgr-scheduler">🗓️ <span>Shift Planner</span></button>
         <button class="nav-link" data-view="mgr-alerts">⚠️ <span>HR Alerts</span></button>
@@ -38,133 +37,92 @@
       </nav>
     </aside>
 
-    <!-- Main Dynamic Workspace -->
+    <!-- Main Workspace -->
     <main class="main-workspace">
       <header class="top-bar">
-        <h1 id="page-title">Home Overview</h1>
-        <button id="btn-reset" class="btn-subtle">Reset Demo</button>
+        <h1 id="page-title">Home</h1>
+        <div style="display:flex; gap:6px;">
+          <button id="btn-empty" class="btn-subtle" title="Start with blank data">Empty State</button>
+          <button id="btn-reset" class="btn-subtle" title="Load sample presentation data">Load Demo</button>
+        </div>
       </header>
 
-      <!-- Views Container (Populated modularly) -->
-      <div id="view-container" class="content-grid">
-        <section id="view-home" class="view-section active">
-          <div class="placeholder-card">Home Module Ready — Next: Add Shift Summary & Quick Check-In</div>
-        </section>
+      <div id="view-container">
+        <!-- SCREEN 1: HOME -->
+        <section id="view-home" class="view-section active"></section>
+
+        <!-- SCREEN 2 & 3: SCHEDULES (WEEKLY + DECEMBER MONTHLY) -->
         <section id="view-schedules" class="view-section">
-            <!-- Header & Request Trade Button -->
-            <div class="sched-header">
+          <div class="sched-header">
             <div>
-                <h2 id="sched-heading">Weekly Schedule</h2>
-                <p id="sched-sub" class="subtext">Dec 1 – Dec 7, 2026</p>
+              <h2 id="sched-heading">Weekly Schedule</h2>
+              <p id="sched-sub" class="subtext">Dec 1 – Dec 7, 2026</p>
             </div>
             <button id="btn-open-trade" class="btn-primary">Request Trade</button>
-            </div>
+          </div>
 
-            <!-- Switcher: Weekly List vs Monthly Calendar -->
-            <div class="view-switcher">
-                <button class="switch-tab active" data-mode="weekly">Weekly Schedule</button>
-                <button class="switch-tab" data-mode="monthly">Monthly Status</button>
-            </div>
+          <div class="view-switcher">
+            <button class="switch-tab active" data-mode="weekly">Weekly Schedule</button>
+            <button class="switch-tab" data-mode="monthly">Monthly Status</button>
+          </div>
 
-            <!-- 1. WEEKLY SCHEDULE LIST (Wireframe Screen 2) -->
-            <div id="weekly-panel" class="sched-list"></div>
+          <div id="weekly-panel" class="sched-list"></div>
 
-            <!-- 2. MONTHLY CALENDAR UI (Wireframe Screen 3) -->
-            <div id="monthly-panel" class="monthly-layout hidden">
-                <div class="card calendar-wrapper">
-                    <div class="cal-top-row">
-                    <strong>December 2026</strong>
-                    <div class="cal-legend">
-                        <span><i class="dot dot-teal"></i> Shift</span>
-                        <span><i class="dot dot-blue"></i> Selected</span>
-                        <span><i class="dot dot-orange"></i> Turnaround</span>
-                    </div>
-                    </div>
-
-                <div class="cal-weekdays">
-                    <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          <div id="monthly-panel" class="monthly-layout hidden">
+            <div class="card calendar-wrapper">
+              <div class="cal-top-row">
+                <strong>December 2026</strong>
+                <div class="cal-legend">
+                  <span><i class="dot dot-teal"></i> Shift</span>
+                  <span><i class="dot dot-blue"></i> Selected</span>
+                  <span><i class="dot dot-orange"></i> Turnaround</span>
                 </div>
-                <div id="cal-days-grid" class="cal-days-grid"></div>
-                </div>
-
-                <!-- Bottom Day Detail Card (Matches Mon 26 Timeline Card in Wireframe) -->
-                <div id="cal-detail-card" class="card cal-detail-box"></div>
+              </div>
+              <div class="cal-weekdays">
+                <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+              </div>
+              <div id="cal-days-grid" class="cal-days-grid"></div>
             </div>
+            <div id="cal-detail-card" class="card cal-detail-box"></div>
+          </div>
+        </section>
 
-            <!-- Request Trade Modal -->
-            <div id="trade-modal" class="modal-backdrop hidden">
-                <div class="modal-card">
-                <h3>Request Shift Trade</h3>
-                <p class="subtext">Select a shift to swap with an eligible coworker (12-hour rest rule verified).</p>
-                
-                <label class="field-label">Your Shift to Trade:
-                    <select id="trade-shift-select" class="form-input"></select>
-                </label>
-                <label class="field-label">Swap With Available Coworker:
-                    <select id="trade-coworker-select" class="form-input">
-                    <option value="Jedlar P. (Off Duty — Rest Met ✓)">Jedlar P. (Off Duty — Rest Met ✓)</option>
-                    <option value="Stephano T. (Mid Shift — Rest Met ✓)">Stephano T. (Mid Shift — Rest Met ✓)</option>
-                    <option value="Yam V. (Day Shift — Rest Met ✓)">Yam V. (Day Shift — Rest Met ✓)</option>
-                    </select>
-                </label>
-                <label class="field-label">Reason:
-                    <input type="text" id="trade-reason-input" class="form-input" placeholder="e.g., Class exam / personal errand" />
-                </label>
+        <!-- SCREEN 4: MY STATUS -->
+        <section id="view-status" class="view-section"></section>
 
-                <div class="modal-footer">
-                    <button id="btn-close-trade" class="btn-subtle">Cancel</button>
-                    <button id="btn-submit-trade" class="btn-primary">Submit Request</button>
-                </div>
-                </div>
-            </div>
-        </section>
-        <section id="view-status" class="view-section">
-          <div class="placeholder-card">Status Module Ready — Next: Add 1–5 Fatigue Check-In & History</div>
-        </section>
-        <section id="view-rewards" class="view-section">
-          <div class="placeholder-card">Rewards Module Ready — Next: Add Badges & Point Redemption</div>
-        </section>
-        <section id="view-mgr-scheduler" class="view-section">
-          <div class="card">
-    <h3>Assign New Shift (Martin Legaspi)</h3>
-    <p class="subtext">Automatically checks for overlapping shifts and enforces a 12-hour minimum rest period.</p>
+        <!-- SCREEN 5: MY REWARDS -->
+        <section id="view-rewards" class="view-section"></section>
 
-    <div class="form-grid">
-      <label>Date:
-        <input type="date" id="sched-date" value="2026-10-29" class="form-input" />
-      </label>
-      <label>Station / Role:
-        <select id="sched-station" class="form-input">
-          <option value="Cashier">Cashier</option>
-          <option value="Kitchen Crew">Kitchen Crew</option>
-          <option value="Server">Server</option>
-        </select>
-      </label>
-      <label>Start Time:
-        <input type="time" id="sched-start" value="06:00" class="form-input" />
-      </label>
-      <label>End Time:
-        <input type="time" id="sched-end" value="14:00" class="form-input" />
-      </label>
-    </div>
-
-    <button id="btn-add-shift" class="btn-primary">Publish Shift</button>
-    <div id="sched-feedback" class="feedback-banner hidden"></div>
-  </div>
-
-  <div class="card" style="margin-top: 16px;">
-    <h3>Published Store Schedule</h3>
-    <div id="mgr-shifts-list"></div>
-  </div>
-        </section>
-        <section id="view-mgr-alerts" class="view-section">
-          <div class="placeholder-card">HR Alerts Ready — Next: Add Confidential Burnout Feed</div>
-        </section>
-        <section id="view-mgr-trades" class="view-section">
-          <div class="placeholder-card">Trade Requests Ready — Next: Add Approval Queue</div>
-        </section>
+        <!-- MANAGER PORTAL VIEWS -->
+        <section id="view-mgr-scheduler" class="view-section"></section>
+        <section id="view-mgr-alerts" class="view-section"></section>
+        <section id="view-mgr-trades" class="view-section"></section>
       </div>
     </main>
+  </div>
+
+  <!-- Shift Trade Modal -->
+  <div id="trade-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Request Shift Trade</h3>
+      <p class="subtext">Swap shifts with an eligible coworker (12-hour rest rule verified).</p>
+      <label class="field-label">Your Shift:
+        <select id="trade-shift-select" class="form-input"></select>
+      </label>
+      <label class="field-label">Swap With:
+        <select id="trade-coworker-select" class="form-input">
+          <option value="Jedlar P. (Off Duty — Rest Met ✓)">Jedlar P. (Off Duty — Rest Met ✓)</option>
+          <option value="Stephano T. (Mid Shift — Rest Met ✓)">Stephano T. (Mid Shift — Rest Met ✓)</option>
+        </select>
+      </label>
+      <label class="field-label">Reason:
+        <input type="text" id="trade-reason-input" class="form-input" placeholder="e.g., University exam / errand" />
+      </label>
+      <div class="modal-footer">
+        <button id="btn-close-trade" class="btn-subtle">Cancel</button>
+        <button id="btn-submit-trade" class="btn-primary">Submit Request</button>
+      </div>
+    </div>
   </div>
 
   <script src="js/demo-data.js"></script>
