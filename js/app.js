@@ -708,7 +708,47 @@ function renderManagerScheduler() {
     : `<option value="Legaspi, John Martin M.">Legaspi, John Martin M. (Server / Dining)</option>`;
 
   container.innerHTML = `
+    <!-- 1. TOP CARD: Assign Advance Shift Form -->
     <div class="card">
+      <div class="card-row-between">
+        <div>
+          <h3>Assign Advance Shift (12-Hour Rest Rule Active)</h3>
+          <p class="subtext">Schedule upcoming December shifts in advance. Automatically blocks duplicate shifts and short-rest turnarounds (&lt; 12 hrs).</p>
+        </div>
+        <span class="pill-green">12-Hr Guard Active</span>
+      </div>
+
+      <div class="form-grid" style="margin-top: 12px;">
+        <label>Assign To Employee:
+          <select id="sched-crew" class="form-input">
+            ${rosterOptions}
+          </select>
+        </label>
+        <label>Station / Role:
+          <select id="sched-station" class="form-input">
+            <option value="Server / Dining">Server / Dining</option>
+            <option value="Shift Lead">Shift Lead</option>
+            <option value="Kitchen Crew">Kitchen Crew</option>
+            <option value="Barista / Drinks">Barista / Drinks</option>
+            <option value="Cashier">Cashier</option>
+          </select>
+        </label>
+        <label>Date:
+          <input type="date" id="sched-date" value="2026-12-14" class="form-input" />
+        </label>
+        <label>Start Time:
+          <input type="time" id="sched-start" value="08:00" class="form-input" />
+        </label>
+        <label>End Time:
+          <input type="time" id="sched-end" value="16:00" class="form-input" />
+        </label>
+      </div>
+      <button id="btn-add-shift" class="btn-primary">Publish Advance Shift</button>
+      <div id="sched-feedback" class="feedback-banner hidden"></div>
+    </div>
+
+    <!-- 2. BOTTOM CARD: Crew Roster & Scrollable Data Inspector -->
+    <div class="card" style="margin-top: 16px;">
       <div class="card-row-between">
         <div>
           <h3>Crew Roster & Employee Data Inspector</h3>
@@ -756,38 +796,6 @@ function renderManagerScheduler() {
           </div>
         `).join("") : `<p class="subtext" style="padding:12px; text-align:center;">No active shifts assigned to this employee yet.</p>`}
       </div>
-    </div>
-
-    <div class="card" style="margin-top: 16px;">
-      <h3>Assign Advance Shift (12-Hour Rest Rule Active)</h3>
-      <p class="subtext">Schedule upcoming December shifts in advance. Automatically blocks duplicate shifts and short-rest turnarounds (&lt; 12 hrs).</p>
-      <div class="form-grid">
-        <label>Assign To Employee:
-          <select id="sched-crew" class="form-input">
-            ${rosterOptions}
-          </select>
-        </label>
-        <label>Station / Role:
-          <select id="sched-station" class="form-input">
-            <option value="Server / Dining">Server / Dining</option>
-            <option value="Shift Lead">Shift Lead</option>
-            <option value="Kitchen Crew">Kitchen Crew</option>
-            <option value="Barista / Drinks">Barista / Drinks</option>
-            <option value="Cashier">Cashier</option>
-          </select>
-        </label>
-        <label>Date:
-          <input type="date" id="sched-date" value="2026-12-14" class="form-input" />
-        </label>
-        <label>Start Time:
-          <input type="time" id="sched-start" value="08:00" class="form-input" />
-        </label>
-        <label>End Time:
-          <input type="time" id="sched-end" value="16:00" class="form-input" />
-        </label>
-      </div>
-      <button id="btn-add-shift" class="btn-primary">Publish Advance Shift</button>
-      <div id="sched-feedback" class="feedback-banner hidden"></div>
     </div>
   `;
 }
@@ -903,20 +911,83 @@ function renderManagerTrades() {
   const trades = store.tradeRequests || [];
   container.innerHTML = `
     <div class="card">
-      <h3>Shift Trade Approval Queue</h3>
-      <div class="scrollable-data-box" style="margin-top:10px;">
-        ${trades.length ? trades.map(t => `
-          <div class="shift-item" style="background:#fff; padding:10px 12px; border-radius:10px; margin-bottom:8px; border:1px solid var(--border);">
-            <div>
-              <strong>${t.shift}</strong> → Swap with <strong>${t.coworker}</strong>
-              <div class="subtext">Reason: ${t.reason}</div>
+      <div class="card-row-between">
+        <div>
+          <h3>Shift Trade Approval Queue</h3>
+          <p class="subtext">Review coworker swap requests. Approving automatically updates the assigned crew member on the schedule.</p>
+        </div>
+        <span class="pill-green">${trades.filter(t => t.status.includes("Pending")).length} Pending</span>
+      </div>
+
+      <div class="scrollable-data-box" style="margin-top:12px;">
+        ${trades.length ? trades.map(t => {
+          const isPending = t.status.includes("Pending");
+          const isApproved = t.status.includes("Approved");
+          const badgeStyle = isApproved
+            ? "background:#dcfce7; color:#166534;"
+            : isPending
+              ? "background:#fef3c7; color:#92400e;"
+              : "background:#fee2e2; color:#991b1b;";
+
+          return `
+            <div class="shift-item" style="background:#fff; padding:12px 14px; border-radius:10px; margin-bottom:10px; border:1px solid var(--border); flex-wrap:wrap; gap:10px;">
+              <div style="flex:1; min-width:220px;">
+                <strong>${t.shift}</strong>
+                <div style="font-size:13px; color:var(--primary); font-weight:700; margin:2px 0;">→ Swap with: ${t.coworker}</div>
+                <div class="subtext">Reason: "${t.reason}"</div>
+              </div>
+
+              <div style="display:flex; align-items:center; gap:6px;">
+                ${isPending ? `
+                  <button type="button" class="btn-primary btn-trade-action" data-id="${t.id}" data-action="approve" style="padding:6px 12px; font-size:12px;">✓ Approve</button>
+                  <button type="button" class="btn-subtle btn-trade-action" data-id="${t.id}" data-action="reject" style="padding:6px 12px; font-size:12px; color:#991b1b; border-color:#fecaca;">✕ Reject</button>
+                ` : `
+                  <span class="badge-green" style="${badgeStyle}">${t.status}</span>
+                `}
+              </div>
             </div>
-            <span class="badge-green">${t.status}</span>
-          </div>
-        `).join("") : `<div class="placeholder-card">No shift trade requests yet. Click "Request Swap" in Crew View > Home.</div>`}
+          `;
+        }).join("") : `<div class="placeholder-card">No shift trade requests yet. Click "Request Swap" in Crew View.</div>`}
       </div>
     </div>
   `;
+}
+
+function handleTradeDecision(tradeId, action) {
+  const trade = (store.tradeRequests || []).find(t => t.id === tradeId);
+  if (!trade) return;
+
+  if (action === "approve") {
+    trade.status = "Approved ✓";
+
+    // Automatically transfer the shift to the replacement coworker in store.shifts
+    const dateMatch = trade.shift.match(/^(\d{4}-\d{2}-\d{2})/);
+    const newCrewName = trade.coworker.split(" (")[0].trim();
+
+    if (dateMatch && newCrewName) {
+      const targetDate = dateMatch[1];
+      const existingNewCrewOff = (store.shifts || []).find(s => s.date === targetDate && s.crew === newCrewName && s.offDuty);
+      const originalShift = (store.shifts || []).find(s => s.date === targetDate && !s.offDuty && trade.shift.includes(s.crew));
+
+      if (originalShift) {
+        const oldCrewName = originalShift.crew;
+        originalShift.crew = newCrewName;
+
+        // Mark original requester as Off Duty on that date, and remove Off Duty from replacement crew
+        if (existingNewCrewOff) {
+          existingNewCrewOff.crew = oldCrewName;
+        }
+      }
+    }
+  } else {
+    trade.status = "Rejected ✕";
+  }
+
+  saveStore();
+  renderManagerTrades();
+  renderManagerScheduler();
+  renderSchedules();
+  renderHome();
 }
 
 function renderManagerRewards() {
@@ -1191,6 +1262,13 @@ if (e.target.closest("#btn-open-trade")) {
     alert("Shift trade request submitted!");
     return;
   }
+
+  const tradeActionBtn = e.target.closest(".btn-trade-action");
+  if (tradeActionBtn) {
+    handleTradeDecision(Number(tradeActionBtn.dataset.id), tradeActionBtn.dataset.action);
+    return;
+  }
+
 });
 
 function bootApp() {
