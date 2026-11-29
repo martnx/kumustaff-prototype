@@ -42,10 +42,17 @@
     <main class="main-workspace">
       <header class="top-bar">
         <h1 id="page-title">Home</h1>
-        <div style="display:flex; gap:6px;">
-          <button id="btn-empty" class="btn-subtle" title="Start with blank data">Empty State</button>
-          <button id="btn-reset" class="btn-subtle" title="Load sample presentation data">Load Demo</button>
-        </div>
+
+          <div class="header-actions">
+            <select id="account-switcher" class="form-input" style="padding:6px 10px; font-size:12px; font-weight:700; border-radius:999px; cursor:pointer;" title="Switch Active Account">
+              <option value="emp-1">👤 Legaspi (Server)</option>
+              <option value="emp-2">👤 Dichos  (Shift Lead)</option>
+              <option value="emp-3">👤 Padayhag (Kitchen Crew)</option>
+              <option value="emp-4">👤 Tagurmacon (Barista)</option>
+              <option value="emp-5">👤 Venturina (Cashier)</option>
+              <option value="mgr-1">🛡️ Store Manager / HR Admin</option>
+            </select>
+
       </header>
 
       <div id="view-container">
@@ -72,11 +79,14 @@
           <div id="monthly-panel" class="monthly-layout hidden">
             <div class="card calendar-wrapper">
               <div class="cal-top-row">
-                <strong>December 2026</strong>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <button type="button" class="btn-subtle cal-month-btn" data-month="2026-11" style="background:var(--primary); color:#fff;">Nov 2026</button>
+                  <button type="button" class="btn-subtle cal-month-btn" data-month="2026-12">Dec 2026</button>
+                </div>
                 <div class="cal-legend">
                   <span><i class="dot dot-teal"></i> Shift</span>
                   <span><i class="dot dot-blue"></i> Selected</span>
-                  <span><i class="dot dot-orange"></i> Turnaround</span>
+                  <span><i class="dot dot-orange"></i> Closing</span>
                 </div>
               </div>
               <div class="cal-weekdays">
@@ -104,28 +114,51 @@
   </div>
 
   <!-- Shift Trade Modal -->
-  <div id="trade-modal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <h3>Request Shift Trade</h3>
-      <p class="subtext">Swap shifts with an eligible coworker (12-hour rest rule verified).</p>
-      <label class="field-label">Your Shift:
-        <select id="trade-shift-select" class="form-input"></select>
-      </label>
-      <label class="field-label">Swap With:
-        <select id="trade-coworker-select" class="form-input">
-          <option value="Jedlar P. (Off Duty — Rest Met ✓)">Jedlar P. (Off Duty — Rest Met ✓)</option>
-          <option value="Stephano T. (Mid Shift — Rest Met ✓)">Stephano T. (Mid Shift — Rest Met ✓)</option>
-        </select>
-      </label>
-      <label class="field-label">Reason:
-        <input type="text" id="trade-reason-input" class="form-input" placeholder="e.g., University exam / errand" />
-      </label>
-      <div class="modal-footer">
-        <button id="btn-close-trade" class="btn-subtle">Cancel</button>
-        <button id="btn-submit-trade" class="btn-primary">Submit Request</button>
+<div id="trade-modal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="card-row-between" style="margin-bottom:6px;">
+      <h3>Request Shift Swap</h3>
+      <button type="button" id="btn-close-trade" class="btn-subtle" style="padding:4px 8px;">✕</button>
+    </div>
+    <p class="subtext">Tap one of your highlighted shift dates below to request a swap:</p>
+
+    <!-- Mini Calendar Header -->
+    <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 8px;">
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn-subtle trade-month-btn" data-month="2026-11" style="background:var(--primary); color:#fff;">Nov 2026</button>
+        <button type="button" class="btn-subtle trade-month-btn" data-month="2026-12">Dec 2026</button>
       </div>
+      <span style="font-size:11px; color:#0f766e; font-weight:700;">● Your Shifts</span>
+    </div>
+
+    <!-- Mini Calendar Grid -->
+    <div class="cal-weekdays" style="font-size:11px; margin-bottom:4px;">
+      <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+    </div>
+    <div id="trade-cal-grid" class="cal-days-grid" style="row-gap:4px;"></div>
+
+    <!-- Selected Shift Confirmation Pill -->
+    <div id="trade-selected-box" class="shift-highlight-box" style="margin:10px 0; padding:8px 10px; font-size:12px;">
+      Tap a teal shift date above to select it.
+    </div>
+    <input type="hidden" id="trade-shift-select" value="" />
+
+    <label class="field-label">Eligible Coworker (Off Duty on Selected Date):
+      <select id="trade-coworker-select" class="form-input">
+        <option value="">Select a shift date first...</option>
+      </select>
+    </label>
+
+    <label class="field-label">Reason for Swap:
+      <input type="text" id="trade-reason-input" class="form-input" placeholder="e.g., Emergency / Family errand" />
+    </label>
+
+    <div class="modal-footer">
+      <button type="button" id="btn-close-trade" class="btn-subtle">Cancel</button>
+      <button type="button" id="btn-submit-trade" class="btn-primary">Submit Swap Request</button>
     </div>
   </div>
+</div>
 
   <script src="js/demo-data.js"></script>
   <script src="js/state.js"></script>
