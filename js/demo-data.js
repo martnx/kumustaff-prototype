@@ -15,7 +15,8 @@ const EMPTY_TEMPLATE = {
     { id: "meal", title: "Free Meal Voucher (100 points)", cost: 100, action: "Redeem" }
   ],
   hrAlerts: [],
-  tradeRequests: []
+  tradeRequests: [],
+  pointLogs: []
 };
 
 const DEMO_TEMPLATE = {
@@ -25,6 +26,32 @@ const DEMO_TEMPLATE = {
     dateLabel: "December 3, 2026",
     points: 350
   },
+  pointLogs: [
+  {
+    id: 1,
+    employee: "Martin",
+    category: "Attendance & Punctuality",
+    reason: "Zero late clock-ins & 100% shift attendance (Nov–Dec)",
+    points: 150,
+    date: "Dec 1, 2026"
+  },
+  {
+    id: 2,
+    employee: "Martin",
+    category: "Cashier Upsize & Add-On Sales",
+    reason: "Hit 15+ Large Drink Upsizes & Meal Add-Ons during lunch rush",
+    points: 100,
+    date: "Dec 2, 2026"
+  },
+  {
+    id: 3,
+    employee: "Martin",
+    category: "Teamwork & Station Support",
+    reason: "Covered closing cashier station during peak queue",
+    points: 100,
+    date: "Dec 3, 2026"
+  }
+],
 
   // Weekly & Monthly Shifts (December 2026)
   shifts: [
@@ -65,7 +92,7 @@ const DEMO_TEMPLATE = {
   // Earned Badges
   badges: [
     {
-      title: "Perfect Attendance (Dec 2026)",
+      title: "Perfect Attendance (Nov 2026)",
       desc: "You earned a digital certificate and 150 points!",
       icon: "assets/badges/perfect-attendance.svg"
     },
@@ -85,3 +112,4 @@ const DEMO_TEMPLATE = {
   hrAlerts: [],
   tradeRequests: []
 };
+
